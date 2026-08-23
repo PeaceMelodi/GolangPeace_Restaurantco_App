@@ -13,6 +13,7 @@ services:
       DB_USER: postgres
       DB_PASSWORD: postgres
       DB_NAME: restaurantco
+      JWT_SECRET: some-long-random-secret-string-change-this
 
   db:
     image: postgres:16-alpine

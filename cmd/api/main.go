@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"log"
 	"net/http"
-	"os"
 
 	"github.com/jmoiron/sqlx"
 
+	"github.com/PeaceMelodi/peacerestaurantco/internal/config"
 	adminhandler "github.com/PeaceMelodi/peacerestaurantco/internal/handler/admin"
 	adminrepo "github.com/PeaceMelodi/peacerestaurantco/internal/repository/admin"
 	adminservice "github.com/PeaceMelodi/peacerestaurantco/internal/service/admin"
@@ -18,13 +18,16 @@ import (
 
 func main() {
 
+cfg := config.Load()
+
+if cfg.JWTSecret == "" {
+		log.Fatal("JWT_SECRET is not set")
+	}
+
+
 dsn := fmt.Sprintf(
 		"postgres://%s:%s@%s:%s/%s?sslmode=disable",
-		getEnv("DB_USER", "postgres"),
-		getEnv("DB_PASSWORD", "postgres"),
-		getEnv("DB_HOST", "localhost"),
-		getEnv("DB_PORT", "5432"),
-		getEnv("DB_NAME", "restaurantco"),
+		cfg.DBUser, cfg.DBPassword, cfg.DBHost, cfg.DBPort, cfg.DBName,
 	)
 
 
@@ -34,21 +37,24 @@ db, err := sqlx.Connect("pgx", dsn)
 	}
 	defer db.Close()
 
+
 adminRepository := adminrepo.NewRepository(db)
-	adminService := adminservice.NewService(adminRepository)
+	adminService := adminservice.NewService(adminRepository, cfg.JWTSecret)
 	adminHandler := adminhandler.NewHandler(adminService)
 
-mux := http.NewServeMux()
+
+	mux := http.NewServeMux()
 	mux.HandleFunc("POST /admin/signup", adminHandler.SignUp)
+	mux.HandleFunc("POST /admin/login", adminHandler.Login)
+		mux.HandleFunc("POST /admin/forgot-password", adminHandler.ForgotPassword)
+	mux.HandleFunc("POST /admin/verify-reset-code", adminHandler.VerifyResetCode)
+	mux.HandleFunc("POST /admin/reset-password", adminHandler.ResetPassword)
+
+	authMiddleware := adminhandler.AuthMiddleware(cfg.JWTSecret)
+	mux.Handle("GET /admin/me", authMiddleware(http.HandlerFunc(adminHandler.Me)))
 
 	log.Println("server starting on :8080")
 	if err := http.ListenAndServe(":8080", mux); err != nil {
 		log.Fatalf("server failed: %v", err)
 	}
-}
-func getEnv(key, fallback string) string {
-	if val := os.Getenv(key); val != "" {
-		return val
-	}
-	return fallback
 }
