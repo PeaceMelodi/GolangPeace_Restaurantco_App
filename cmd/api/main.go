@@ -48,6 +48,10 @@ userRepository := userrepo.NewRepository(db)
 	userService := userservice.NewService(userRepository, cfg.JWTSecret)
 	userHandler := userhandler.NewHandler(userService)
 
+	foodRepository := adminrepo.NewFoodProductUploadRepository(db)
+	foodService := adminservice.NewFoodProductUploadService(foodRepository)
+	foodHandler := adminhandler.NewFoodProductUploadHandler(foodService)
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /admin/signup", adminHandler.SignUp)
 	mux.HandleFunc("POST /admin/login", adminHandler.Login)
@@ -63,6 +67,11 @@ userRepository := userrepo.NewRepository(db)
 		userAuthMiddleware := userhandler.AuthMiddleware(cfg.JWTSecret)
 	mux.Handle("GET /user/me", userAuthMiddleware(http.HandlerFunc(userHandler.Me)))
 	
+mux.Handle("POST /admin/foods", authMiddleware(http.HandlerFunc(foodHandler.CreateFood)))
+	mux.Handle("GET /admin/foods", authMiddleware(http.HandlerFunc(foodHandler.GetAllFoods)))
+	mux.Handle("DELETE /admin/foods", authMiddleware(http.HandlerFunc(foodHandler.DeleteFood)))
+
+
 	log.Println("server starting on :8080")
 	if err := http.ListenAndServe(":8080", mux); err != nil {
 		log.Fatalf("server failed: %v", err)
