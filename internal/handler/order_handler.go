@@ -6,6 +6,7 @@ import (
 
 	"github.com/PeaceMelodi/peacerestaurantco/internal/model"
 	"github.com/PeaceMelodi/peacerestaurantco/internal/service"
+	userhandler "github.com/PeaceMelodi/peacerestaurantco/internal/handler/user"
 )
 
 type OrderHandler struct {
@@ -16,20 +17,17 @@ func NewOrderHandler(orderService service.OrderService) *OrderHandler {
 	return &OrderHandler{orderService: orderService}
 }
 
+// User: Checkout & Pay (POST /user/orders/checkout)
 func (h *OrderHandler) Checkout(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
 
-	userID, ok := r.Context().Value("user_id").(string)
+	userID, ok := userhandler.UserIDFromContext(r.Context())
 	if !ok || userID == "" {
-		
-		userID, ok = r.Context().Value("userID").(string)
-		if !ok || userID == "" {
-			http.Error(w, "Unauthorized: missing user context", http.StatusUnauthorized)
-			return
-		}
+		http.Error(w, "Unauthorized: missing user context", http.StatusUnauthorized)
+		return
 	}
 
 	var req model.CheckoutRequest
@@ -51,19 +49,17 @@ func (h *OrderHandler) Checkout(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(order)
 }
 
+// User: Get Order History (GET /user/orders)
 func (h *OrderHandler) GetUserOrders(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
 
-	userID, ok := r.Context().Value("user_id").(string)
+	userID, ok := userhandler.UserIDFromContext(r.Context())
 	if !ok || userID == "" {
-		userID, ok = r.Context().Value("userID").(string)
-		if !ok || userID == "" {
-			http.Error(w, "Unauthorized: missing user context", http.StatusUnauthorized)
-			return
-		}
+		http.Error(w, "Unauthorized: missing user context", http.StatusUnauthorized)
+		return
 	}
 
 	orders, err := h.orderService.GetUserOrders(r.Context(), userID)
@@ -78,6 +74,7 @@ func (h *OrderHandler) GetUserOrders(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(orders)
 }
 
+// Admin: Get All Orders (GET /admin/orders)
 func (h *OrderHandler) GetAllOrders(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
@@ -96,6 +93,7 @@ func (h *OrderHandler) GetAllOrders(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(orders)
 }
 
+// Admin: Update Order Status (PATCH /admin/orders?id=<ORDER_UUID>)
 func (h *OrderHandler) UpdateOrderStatus(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPatch {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
@@ -129,6 +127,7 @@ func (h *OrderHandler) UpdateOrderStatus(w http.ResponseWriter, r *http.Request)
 	})
 }
 
+// Admin: Get Business Analytics (GET /admin/analytics)
 func (h *OrderHandler) GetAnalytics(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)

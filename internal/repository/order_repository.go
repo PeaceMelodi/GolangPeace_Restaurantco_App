@@ -137,7 +137,7 @@ func (r *orderRepository) UpdateOrderStatus(ctx context.Context, orderID string,
 
 func (r *orderRepository) getOrderItems(ctx context.Context, orderID string) ([]model.OrderItemDetail, error) {
 	query := `
-		SELECT oi.food_id, f.name AS food_name, oi.quantity, oi.price
+		SELECT oi.food_id, f.name AS food_name, f.image_url AS image_url, oi.quantity, oi.price
 		FROM order_items oi
 		JOIN foods f ON oi.food_id = f.id
 		WHERE oi.order_id = $1`

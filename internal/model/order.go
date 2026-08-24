@@ -45,6 +45,7 @@ type CheckoutRequest struct {
 type OrderItemDetail struct {
 	FoodID   string  `json:"food_id" db:"food_id"`
 	FoodName string  `json:"food_name" db:"food_name"`
+	ImageURL string  `json:"image_url" db:"image_url"`
 	Quantity int     `json:"quantity" db:"quantity"`
 	Price    float64 `json:"price" db:"price"`
 }
