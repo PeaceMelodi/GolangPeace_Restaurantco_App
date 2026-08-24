@@ -8,43 +8,43 @@ import (
 	"github.com/jmoiron/sqlx"
 
 	"github.com/PeaceMelodi/peacerestaurantco/internal/config"
+	"github.com/PeaceMelodi/peacerestaurantco/internal/handler"
 	adminhandler "github.com/PeaceMelodi/peacerestaurantco/internal/handler/admin"
+	userhandler "github.com/PeaceMelodi/peacerestaurantco/internal/handler/user"
+	"github.com/PeaceMelodi/peacerestaurantco/internal/repository"
 	adminrepo "github.com/PeaceMelodi/peacerestaurantco/internal/repository/admin"
-	adminservice "github.com/PeaceMelodi/peacerestaurantco/internal/service/admin"
-		userhandler "github.com/PeaceMelodi/peacerestaurantco/internal/handler/user"
 	userrepo "github.com/PeaceMelodi/peacerestaurantco/internal/repository/user"
+	"github.com/PeaceMelodi/peacerestaurantco/internal/service"
+	adminservice "github.com/PeaceMelodi/peacerestaurantco/internal/service/admin"
 	userservice "github.com/PeaceMelodi/peacerestaurantco/internal/service/user"
 
-	_ "github.com/jackc/pgx/v5/stdlib" 
+	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
-
 func main() {
+	cfg := config.Load()
 
-cfg := config.Load()
-
-if cfg.JWTSecret == "" {
+	if cfg.JWTSecret == "" {
 		log.Fatal("JWT_SECRET is not set")
 	}
 
-
-dsn := fmt.Sprintf(
+	dsn := fmt.Sprintf(
 		"postgres://%s:%s@%s:%s/%s?sslmode=disable",
 		cfg.DBUser, cfg.DBPassword, cfg.DBHost, cfg.DBPort, cfg.DBName,
 	)
 
-
-db, err := sqlx.Connect("pgx", dsn)
+	db, err := sqlx.Connect("pgx", dsn)
 	if err != nil {
 		log.Fatalf("failed to connect to database: %v", err)
 	}
 	defer db.Close()
 
-
-adminRepository := adminrepo.NewRepository(db)
+	// Auth & Food Services
+	adminRepository := adminrepo.NewRepository(db)
 	adminService := adminservice.NewService(adminRepository, cfg.JWTSecret)
 	adminHandler := adminhandler.NewHandler(adminService)
-userRepository := userrepo.NewRepository(db)
+
+	userRepository := userrepo.NewRepository(db)
 	userService := userservice.NewService(userRepository, cfg.JWTSecret)
 	userHandler := userhandler.NewHandler(userService)
 
@@ -52,25 +52,43 @@ userRepository := userrepo.NewRepository(db)
 	foodService := adminservice.NewFoodProductUploadService(foodRepository)
 	foodHandler := adminhandler.NewFoodProductUploadHandler(foodService)
 
+	// Order & Analytics Services
+	orderRepository := repository.NewOrderRepository(db)
+	orderService := service.NewOrderService(orderRepository)
+	orderHandler := handler.NewOrderHandler(orderService)
+
+	// Middlewares
+	adminAuthMiddleware := adminhandler.AuthMiddleware(cfg.JWTSecret)
+	userAuthMiddleware := userhandler.AuthMiddleware(cfg.JWTSecret)
+
 	mux := http.NewServeMux()
+
+	// Admin Auth Routes
 	mux.HandleFunc("POST /admin/signup", adminHandler.SignUp)
 	mux.HandleFunc("POST /admin/login", adminHandler.Login)
-		mux.HandleFunc("POST /admin/forgot-password", adminHandler.ForgotPassword)
+	mux.HandleFunc("POST /admin/forgot-password", adminHandler.ForgotPassword)
 	mux.HandleFunc("POST /admin/verify-reset-code", adminHandler.VerifyResetCode)
 	mux.HandleFunc("POST /admin/reset-password", adminHandler.ResetPassword)
-		mux.HandleFunc("POST /user/signup", userHandler.SignUp)
+
+	// User Auth Routes
+	mux.HandleFunc("POST /user/signup", userHandler.SignUp)
 	mux.HandleFunc("POST /user/login", userHandler.Login)
 
-	authMiddleware := adminhandler.AuthMiddleware(cfg.JWTSecret)
-	mux.Handle("GET /admin/me", authMiddleware(http.HandlerFunc(adminHandler.Me)))
+	// Admin Food Routes
+	mux.Handle("GET /admin/me", adminAuthMiddleware(http.HandlerFunc(adminHandler.Me)))
+	mux.Handle("POST /admin/foods", adminAuthMiddleware(http.HandlerFunc(foodHandler.CreateFood)))
+	mux.Handle("GET /admin/foods", adminAuthMiddleware(http.HandlerFunc(foodHandler.GetAllFoods)))
+	mux.Handle("DELETE /admin/foods", adminAuthMiddleware(http.HandlerFunc(foodHandler.DeleteFood)))
 
-		userAuthMiddleware := userhandler.AuthMiddleware(cfg.JWTSecret)
+	// Admin Order & Analytics Routes
+	mux.Handle("GET /admin/orders", adminAuthMiddleware(http.HandlerFunc(orderHandler.GetAllOrders)))
+	mux.Handle("PATCH /admin/orders", adminAuthMiddleware(http.HandlerFunc(orderHandler.UpdateOrderStatus)))
+	mux.Handle("GET /admin/analytics", adminAuthMiddleware(http.HandlerFunc(orderHandler.GetAnalytics)))
+
+	// User Order & Profile Routes
 	mux.Handle("GET /user/me", userAuthMiddleware(http.HandlerFunc(userHandler.Me)))
-	
-mux.Handle("POST /admin/foods", authMiddleware(http.HandlerFunc(foodHandler.CreateFood)))
-	mux.Handle("GET /admin/foods", authMiddleware(http.HandlerFunc(foodHandler.GetAllFoods)))
-	mux.Handle("DELETE /admin/foods", authMiddleware(http.HandlerFunc(foodHandler.DeleteFood)))
-
+	mux.Handle("POST /user/orders/checkout", userAuthMiddleware(http.HandlerFunc(orderHandler.Checkout)))
+	mux.Handle("GET /user/orders", userAuthMiddleware(http.HandlerFunc(orderHandler.GetUserOrders)))
 
 	log.Println("server starting on :8080")
 	if err := http.ListenAndServe(":8080", mux); err != nil {
