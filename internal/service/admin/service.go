@@ -196,3 +196,7 @@ func (s *Service) ResetPassword(ctx context.Context, req adminmodel.ResetPasswor
 func generateResetCode() string {
 	return fmt.Sprintf("%06d", rand.Intn(1000000))
 }
+
+func (s *Service) GetByID(ctx context.Context, id uuid.UUID) (*adminmodel.Admin, error) {
+	return s.repo.GetByID(ctx, id)
+}

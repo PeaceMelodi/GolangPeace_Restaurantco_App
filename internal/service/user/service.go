@@ -81,3 +81,7 @@ func (s *Service) Login(ctx context.Context, req usermodel.LoginRequest) (string
 
 	return signedToken, nil
 }
+
+func (s *Service) GetByID(ctx context.Context, id uuid.UUID) (*usermodel.User, error) {
+	return s.repo.GetByID(ctx, id)
+}

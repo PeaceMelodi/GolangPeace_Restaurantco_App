@@ -86,3 +86,19 @@ func (r *Repository) UpdateAdminPassword(ctx context.Context, adminID uuid.UUID,
 	_, err := r.db.ExecContext(ctx, query, hashedPassword, adminID)
 	return err
 }
+
+func (r *Repository) GetByID(ctx context.Context, id uuid.UUID) (*adminmodel.Admin, error) {
+	query := `
+		SELECT id, name, email, password, created_at, updated_at
+		FROM admins
+		WHERE id = $1
+	`
+
+	var admin adminmodel.Admin
+	err := r.db.GetContext(ctx, &admin, query, id)
+	if err != nil {
+		return nil, err
+	}
+
+	return &admin, nil
+}

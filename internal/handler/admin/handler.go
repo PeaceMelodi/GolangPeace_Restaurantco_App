@@ -5,10 +5,10 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/google/uuid"
 	adminmodel "github.com/PeaceMelodi/peacerestaurantco/internal/model/admin"
 	adminservice "github.com/PeaceMelodi/peacerestaurantco/internal/service/admin"
 )
-
 
 type Handler struct {
 	service *adminservice.Service
@@ -18,7 +18,6 @@ func NewHandler(service *adminservice.Service) *Handler {
 	return &Handler{service: service}
 }
 
-
 func (h *Handler) SignUp(w http.ResponseWriter, r *http.Request) {
 	var req adminmodel.SignUpRequest
 
@@ -27,7 +26,6 @@ func (h *Handler) SignUp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	
 	if req.Name == "" || req.Email == "" || req.Password == "" {
 		http.Error(w, "name, email, and password are required", http.StatusBadRequest)
 		return
@@ -81,18 +79,30 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
-	adminID, ok := AdminIDFromContext(r.Context())
+	adminIDStr, ok := AdminIDFromContext(r.Context())
 	if !ok {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
-	adminEmail, _ := AdminEmailFromContext(r.Context())
+
+	adminID, err := uuid.Parse(adminIDStr)
+	if err != nil {
+		http.Error(w, "invalid admin ID", http.StatusBadRequest)
+		return
+	}
+
+	admin, err := h.service.GetByID(r.Context(), adminID)
+	if err != nil {
+		http.Error(w, "failed to fetch admin profile", http.StatusInternalServerError)
+		return
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	json.NewEncoder(w).Encode(map[string]string{
-		"admin_id": adminID,
-		"email":    adminEmail,
+		"admin_id": admin.ID.String(),
+		"email":    admin.Email,
+		"name":     admin.Name,
 	})
 }
 

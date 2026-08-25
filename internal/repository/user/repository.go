@@ -3,6 +3,7 @@ package user
 import (
 	"context"
 
+	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 	usermodel "github.com/PeaceMelodi/peacerestaurantco/internal/model/user"
 )
@@ -34,6 +35,22 @@ func (r *Repository) GetByEmail(ctx context.Context, email string) (*usermodel.U
 
 	var u usermodel.User
 	err := r.db.GetContext(ctx, &u, query, email)
+	if err != nil {
+		return nil, err
+	}
+
+	return &u, nil
+}
+
+func (r *Repository) GetByID(ctx context.Context, id uuid.UUID) (*usermodel.User, error) {
+	query := `
+		SELECT id, name, email, password, created_at, updated_at
+		FROM users
+		WHERE id = $1
+	`
+
+	var u usermodel.User
+	err := r.db.GetContext(ctx, &u, query, id)
 	if err != nil {
 		return nil, err
 	}

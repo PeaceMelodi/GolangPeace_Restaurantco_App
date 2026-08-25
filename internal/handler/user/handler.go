@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/google/uuid"
 	usermodel "github.com/PeaceMelodi/peacerestaurantco/internal/model/user"
 	userservice "github.com/PeaceMelodi/peacerestaurantco/internal/service/user"
 )
@@ -79,17 +80,33 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
-	userID, ok := UserIDFromContext(r.Context())
+	// Get user ID from context
+	userIDStr, ok := UserIDFromContext(r.Context())
 	if !ok {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
-	userEmail, _ := UserEmailFromContext(r.Context())
 
+	// Parse UUID from string
+	userID, err := uuid.Parse(userIDStr)
+	if err != nil {
+		http.Error(w, "invalid user ID", http.StatusBadRequest)
+		return
+	}
+
+	// Fetch user from database using service
+	user, err := h.service.GetByID(r.Context(), userID)
+	if err != nil {
+		http.Error(w, "failed to fetch user profile", http.StatusInternalServerError)
+		return
+	}
+
+	// Return user data including name
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	json.NewEncoder(w).Encode(map[string]string{
-		"user_id": userID,
-		"email":   userEmail,
+		"user_id": user.ID.String(),
+		"email":   user.Email,
+		"name":    user.Name,
 	})
 }
